@@ -78,12 +78,12 @@ export function PasswordGenerator({ onPasswordGenerated }: PasswordGeneratorProp
           <Label htmlFor="symbols">Symbols</Label>
         </div>
       </div>
-       <div className="flex gap-2">
-        <Input readOnly value={generatedPassword} placeholder="Click Generate" className="font-code"/>
+       <div className="flex flex-wrap gap-2">
+        <Input readOnly value={generatedPassword} placeholder="Click Generate" className="font-code flex-auto"/>
         <Button type="button" variant="ghost" size="icon" onClick={handleCopy} disabled={!generatedPassword}>
           <Copy className="h-4 w-4" />
         </Button>
-        <Button type="button" variant="secondary" onClick={generatePassword}>
+        <Button type="button" variant="secondary" onClick={generatePassword} className="flex-auto sm:flex-initial">
             <RefreshCw className="mr-2 h-4 w-4"/> Generate
         </Button>
       </div>
