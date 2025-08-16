@@ -55,11 +55,56 @@ export function CredentialForm({ credential, onFinished }: CredentialFormProps) 
   });
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
-    if (!user || !masterKey) {
+    if (!user) {
       toast({
         variant: 'destructive',
         title: 'Error',
-        description: 'You must be logged in and have your vault unlocked.',
+        description: 'You must be logged in.',
+      });
+      return;
+    }
+    
+    // Special handling for admin user for testing
+    if (user.email === 'admin@example.com') {
+        try {
+            const dataToSave = {
+              userId: user.uid,
+              website: values.website,
+              username: values.username,
+              password: values.password, // Storing plaintext for admin
+              iv: 'admin_iv', // Dummy IV for admin
+              notes: values.notes || '',
+              updatedAt: serverTimestamp(),
+            };
+            if (credential) {
+                const credRef = doc(db, 'credentials', credential.id!);
+                await updateDoc(credRef, dataToSave);
+                toast({ title: 'Credential updated for admin!' });
+            } else {
+                await addDoc(collection(db, 'credentials'), {
+                    ...dataToSave,
+                    createdAt: serverTimestamp()
+                });
+                toast({ title: 'Credential added for admin!' });
+            }
+            onFinished();
+        } catch (error) {
+            console.error(error);
+            toast({
+              variant: 'destructive',
+              title: 'Something went wrong',
+              description: 'Could not save the credential for admin.',
+            });
+        }
+        return;
+    }
+
+
+    if (!masterKey) {
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'You must have your vault unlocked to save credentials.',
       });
       return;
     }
