@@ -43,22 +43,27 @@ export function LoginForm() {
   });
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
-    if (
-      values.email === 'admin@example.com' &&
-      values.password === 'Usagi'
-    ) {
-      const masterUser = {
-        uid: 'admin-user',
-        email: 'admin@example.com',
-        displayName: 'Admin',
-      } as User;
-      localStorage.setItem('masterUser', JSON.stringify(masterUser));
-      setUser(masterUser);
-      toast({
-        title: 'Login Successful',
-        description: "Welcome back, Admin! You're now logged in.",
-      });
-      router.push('/dashboard');
+    if (values.email === 'admin@example.com') {
+      if (values.password === 'Usagi') {
+        const masterUser = {
+          uid: 'admin-user',
+          email: 'admin@example.com',
+          displayName: 'Admin',
+        } as User;
+        localStorage.setItem('masterUser', JSON.stringify(masterUser));
+        setUser(masterUser);
+        toast({
+          title: 'Login Successful',
+          description: "Welcome back, Admin! You're now logged in.",
+        });
+        router.push('/dashboard');
+      } else {
+        toast({
+          variant: 'destructive',
+          title: 'Login Failed',
+          description: 'Incorrect password for the admin account.',
+        });
+      }
       return;
     }
 
