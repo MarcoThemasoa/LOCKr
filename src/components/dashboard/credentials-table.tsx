@@ -27,6 +27,8 @@ import {
   PlusCircle,
   Trash2,
   MoreHorizontal,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -65,6 +67,7 @@ export function CredentialsTable() {
   const [searchTerm, setSearchTerm] = useState('');
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingCredential, setEditingCredential] = useState<Credential | null>(null);
+  const [visiblePasswords, setVisiblePasswords] = useState<Record<string, string>>({});
   const { toast } = useToast();
 
   useEffect(() => {
@@ -82,24 +85,66 @@ export function CredentialsTable() {
     return () => unsubscribe();
   }, [user]);
 
-  const handleCopyPassword = async (credential: Credential) => {
-    if (user?.email === 'admin@example.com') {
-        await navigator.clipboard.writeText(credential.password);
-        toast({ title: 'Password copied to clipboard!' });
-        return;
+  const handleTogglePasswordVisibility = async (credential: Credential) => {
+    if (!credential.id) return;
+
+    if (visiblePasswords[credential.id]) {
+      setVisiblePasswords((prev) => {
+        const { [credential.id!]: _, ...rest } = prev;
+        return rest;
+      });
+      return;
     }
-    if (!masterKey) return;
+
+    if (user?.email === 'admin@example.com') {
+      setVisiblePasswords((prev) => ({
+        ...prev,
+        [credential.id!]: credential.password,
+      }));
+      return;
+    }
+
+    if (!masterKey) {
+        toast({ variant: 'destructive', title: 'Vault is locked.' });
+        return;
+    };
     try {
       const decryptedPassword = await decrypt(
         base64ToArrayBuffer(credential.password),
         masterKey,
         base64ToArrayBuffer(credential.iv)
       );
-      await navigator.clipboard.writeText(decryptedPassword);
-      toast({ title: 'Password copied to clipboard!' });
+      setVisiblePasswords((prev) => ({ ...prev, [credential.id!]: decryptedPassword }));
     } catch (e) {
       toast({ variant: 'destructive', title: 'Failed to decrypt password.' });
     }
+  };
+
+  const handleCopyPassword = async (credential: Credential) => {
+    let passwordToCopy = visiblePasswords[credential.id!];
+
+    if (!passwordToCopy) {
+         if (user?.email === 'admin@example.com') {
+            passwordToCopy = credential.password;
+        } else {
+            if (!masterKey) {
+                 toast({ variant: 'destructive', title: 'Vault is locked.' });
+                return;
+            }
+            try {
+                passwordToCopy = await decrypt(
+                    base64ToArrayBuffer(credential.password),
+                    masterKey,
+                    base64ToArrayBuffer(credential.iv)
+                );
+            } catch (e) {
+                toast({ variant: 'destructive', title: 'Failed to decrypt password.' });
+                return;
+            }
+        }
+    }
+    await navigator.clipboard.writeText(passwordToCopy);
+    toast({ title: 'Password copied to clipboard!' });
   };
 
   const handleDelete = async (id: string) => {
@@ -155,6 +200,7 @@ export function CredentialsTable() {
             <TableRow>
               <TableHead>Website</TableHead>
               <TableHead className="hidden md:table-cell">Username</TableHead>
+              <TableHead className="hidden md:table-cell">Password</TableHead>
               <TableHead className="text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
@@ -164,6 +210,7 @@ export function CredentialsTable() {
                 <TableRow key={i}>
                   <TableCell><Skeleton className="h-5 w-32" /></TableCell>
                   <TableCell className="hidden md:table-cell"><Skeleton className="h-5 w-40" /></TableCell>
+                  <TableCell className="hidden md:table-cell"><Skeleton className="h-5 w-24" /></TableCell>
                   <TableCell className="text-right"><Skeleton className="h-8 w-20 ml-auto" /></TableCell>
                 </TableRow>
               ))
@@ -174,9 +221,23 @@ export function CredentialsTable() {
                     <div className="font-medium">{c.website}</div>
                     <div className="text-sm text-muted-foreground md:hidden">{c.username}</div>
                   </TableCell>
-                  <TableCell className="hidden md:table-cell font-code">{c.username}</TableCell>
+                  <TableCell className="hidden font-code md:table-cell">{c.username}</TableCell>
+                   <TableCell className="hidden font-code md:table-cell">
+                    {visiblePasswords[c.id!] ? (
+                      <span>{visiblePasswords[c.id!]}</span>
+                    ) : (
+                      <span>••••••••</span>
+                    )}
+                  </TableCell>
                   <TableCell className="text-right">
                     <div className="hidden items-center justify-end gap-2 md:flex">
+                       <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => handleTogglePasswordVisibility(c)}
+                      >
+                        {visiblePasswords[c.id!] ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </Button>
                       <Button
                         variant="ghost"
                         size="icon"
@@ -222,6 +283,9 @@ export function CredentialsTable() {
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent>
+                          <DropdownMenuItem onClick={() => handleTogglePasswordVisibility(c)}>
+                            {visiblePasswords[c.id!] ? 'Hide' : 'View'} Password
+                          </DropdownMenuItem>
                           <DropdownMenuItem onClick={() => handleCopyPassword(c)}>Copy Password</DropdownMenuItem>
                           <DropdownMenuItem onClick={() => { setEditingCredential(c); setIsFormOpen(true); }}>Edit</DropdownMenuItem>
                            <AlertDialog>
@@ -249,7 +313,7 @@ export function CredentialsTable() {
               ))
             ) : (
               <TableRow>
-                <TableCell colSpan={3} className="h-24 text-center">
+                <TableCell colSpan={4} className="h-24 text-center">
                   You dont have passwords yet, add some?
                 </TableCell>
               </TableRow>

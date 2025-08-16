@@ -28,6 +28,8 @@ import type { Credential } from '@/lib/types';
 import { encrypt, arrayBufferToBase64 } from '@/lib/crypto';
 import { PasswordGenerator } from '../password-generator';
 import { ScrollArea } from '../ui/scroll-area';
+import { useState } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 
 const formSchema = z.object({
   website: z.string().url({ message: 'Please enter a valid URL.' }),
@@ -44,6 +46,8 @@ interface CredentialFormProps {
 export function CredentialForm({ credential, onFinished }: CredentialFormProps) {
   const { user, masterKey } = useAuth();
   const { toast } = useToast();
+  const [showPassword, setShowPassword] = useState(false);
+
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -182,9 +186,23 @@ export function CredentialForm({ credential, onFinished }: CredentialFormProps) 
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Password</FormLabel>
-                  <FormControl>
-                    <Input type="password" {...field} />
-                  </FormControl>
+                  <div className="relative">
+                    <FormControl>
+                      <Input
+                        type={showPassword ? 'text' : 'password'}
+                        {...field}
+                      />
+                    </FormControl>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="absolute right-1 top-1/2 h-7 w-7 -translate-y-1/2 text-muted-foreground"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                    >
+                      {showPassword ? <EyeOff /> : <Eye />}
+                    </Button>
+                  </div>
                   <FormMessage />
                 </FormItem>
               )}
