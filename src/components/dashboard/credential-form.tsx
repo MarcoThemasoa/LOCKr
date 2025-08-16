@@ -1,0 +1,168 @@
+'use client';
+
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
+import * as z from 'zod';
+import { useAuth } from '@/contexts/auth-provider';
+import { db } from '@/lib/firebase';
+import {
+  collection,
+  addDoc,
+  doc,
+  updateDoc,
+  serverTimestamp,
+} from 'firebase/firestore';
+import { Button } from '@/components/ui/button';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { useToast } from '@/hooks/use-toast';
+import type { Credential } from '@/lib/types';
+import { encrypt, arrayBufferToBase64 } from '@/lib/crypto';
+import { PasswordGenerator } from '../password-generator';
+
+const formSchema = z.object({
+  website: z.string().url({ message: 'Please enter a valid URL.' }),
+  username: z.string().min(1, 'Username is required.'),
+  password: z.string().min(1, 'Password is required.'),
+  notes: z.string().optional(),
+});
+
+interface CredentialFormProps {
+  credential?: Credential | null;
+  onFinished: () => void;
+}
+
+export function CredentialForm({ credential, onFinished }: CredentialFormProps) {
+  const { user, masterKey } = useAuth();
+  const { toast } = useToast();
+  const form = useForm<z.infer<typeof formSchema>>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      website: credential?.website || '',
+      username: credential?.username || '',
+      password: '',
+      notes: credential?.notes || '',
+    },
+  });
+
+  async function onSubmit(values: z.infer<typeof formSchema>) {
+    if (!user || !masterKey) {
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'You must be logged in and have your vault unlocked.',
+      });
+      return;
+    }
+
+    try {
+      const { encryptedData, iv } = await encrypt(values.password, masterKey);
+      const dataToSave = {
+        userId: user.uid,
+        website: values.website,
+        username: values.username,
+        password: arrayBufferToBase64(encryptedData),
+        iv: arrayBufferToBase64(iv),
+        notes: values.notes || '',
+        updatedAt: serverTimestamp(),
+      };
+
+      if (credential) {
+        // Update existing credential
+        const credRef = doc(db, 'credentials', credential.id!);
+        await updateDoc(credRef, dataToSave);
+        toast({ title: 'Credential updated successfully!' });
+      } else {
+        // Add new credential
+        await addDoc(collection(db, 'credentials'), {
+            ...dataToSave,
+            createdAt: serverTimestamp()
+        });
+        toast({ title: 'Credential added successfully!' });
+      }
+      onFinished();
+    } catch (error) {
+      console.error(error);
+      toast({
+        variant: 'destructive',
+        title: 'Something went wrong',
+        description: 'Could not save the credential. Please try again.',
+      });
+    }
+  }
+
+  return (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <FormField
+          control={form.control}
+          name="website"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Website</FormLabel>
+              <FormControl>
+                <Input placeholder="https://example.com" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="username"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Username or Email</FormLabel>
+              <FormControl>
+                <Input placeholder="user@example.com" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="password"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Password</FormLabel>
+              <FormControl>
+                <Input type="password" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <PasswordGenerator onPasswordGenerated={(p) => form.setValue('password', p, { shouldValidate: true })} />
+        <FormField
+          control={form.control}
+          name="notes"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Notes (optional)</FormLabel>
+              <FormControl>
+                <Textarea placeholder="Any notes, security questions, etc." {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <Button
+          type="submit"
+          className="w-full"
+          disabled={form.formState.isSubmitting}
+        >
+          {form.formState.isSubmitting ? 'Saving...' : 'Save Credential'}
+        </Button>
+      </form>
+    </Form>
+  );
+}
