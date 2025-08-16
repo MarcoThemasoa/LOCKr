@@ -245,7 +245,7 @@ export function CredentialsTable() {
             ) : (
               <TableRow>
                 <TableCell colSpan={3} className="h-24 text-center">
-                  No credentials saved yet.
+                  You dont have passwords yet, add some?
                 </TableCell>
               </TableRow>
             )}
