@@ -59,7 +59,7 @@ export default function DashboardLayout({
   return (
     <SidebarProvider defaultOpen={true}>
       <Sidebar collapsible="none">
-        <SidebarHeader>
+        <SidebarHeader className="p-4">
           <Logo />
         </SidebarHeader>
         <SidebarContent>
@@ -110,7 +110,7 @@ export default function DashboardLayout({
             </DropdownMenuContent>
           </DropdownMenu>
         </header>
-        <main className="flex-1 p-6 md:p-10">{children}</main>
+        <main className="flex-1 p-8 md:p-12">{children}</main>
       </SidebarInset>
     </SidebarProvider>
   );
