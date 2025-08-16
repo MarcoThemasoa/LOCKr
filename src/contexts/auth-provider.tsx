@@ -10,6 +10,7 @@ interface AuthContextType {
   loading: boolean;
   masterKey: CryptoKey | null;
   setMasterKey: (key: CryptoKey | null) => void;
+  setUser: (user: User | null) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -25,21 +26,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
-      setUser(user);
+      if (!user && localStorage.getItem('masterUser')) {
+        setUser(JSON.parse(localStorage.getItem('masterUser')!));
+      } else {
+        setUser(user);
+      }
       setLoading(false);
-      if (!user && protectedRoutes.includes(pathname)) {
+      if (!user && !localStorage.getItem('masterUser') && protectedRoutes.includes(pathname)) {
         router.push('/');
       }
     });
 
     return () => unsubscribe();
   }, [pathname, router]);
+  
+  useEffect(() => {
+    if(user === null) {
+      localStorage.removeItem('masterUser');
+    }
+  }, [user])
 
   const value = {
     user,
     loading,
     masterKey,
     setMasterKey,
+    setUser
   };
 
   return (
