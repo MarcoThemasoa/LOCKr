@@ -45,7 +45,7 @@ export function LoginForm() {
   async function onSubmit(values: z.infer<typeof formSchema>) {
     if (
       values.email === 'admin@example.com' &&
-      values.password === 'UsagiDaGoat123'
+      values.password === 'Usagi'
     ) {
       const masterUser = {
         uid: 'admin-user',

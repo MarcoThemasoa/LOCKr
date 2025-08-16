@@ -57,8 +57,8 @@ export default function DashboardLayout({
   }
 
   return (
-    <SidebarProvider>
-      <Sidebar>
+    <SidebarProvider defaultOpen={true}>
+      <Sidebar collapsible="none">
         <SidebarHeader>
           <Logo />
         </SidebarHeader>
